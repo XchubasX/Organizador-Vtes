@@ -72,6 +72,11 @@ document.getElementById('uiDialogForm').addEventListener('submit', (e) => {
 });
 document.getElementById('uiDialogCancel').addEventListener('click', () => uiDialogResolve && uiDialogResolve(null));
 
+// Plataforma Meia Lua: muestra sus campos y esconde los que no usa
+document.getElementById('tablePlatform').addEventListener('change', actualizarCamposPlataforma);
+document.querySelectorAll('input[name="tableAcceso"]').forEach(r => r.addEventListener('change', actualizarCamposPlataforma));
+document.getElementById('customTableForm').addEventListener('reset', () => setTimeout(actualizarCamposPlataforma, 0));
+
 // Tecla Escape: cierra la ventana que esté abierta
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;

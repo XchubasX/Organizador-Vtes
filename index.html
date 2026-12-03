@@ -59,7 +59,7 @@
         </section>
         <section>
           <h4 class="text-sm font-bold text-white mb-1">Cómo funciona</h4>
-          <p><strong>💻 Mesas virtuales</strong>: partidas en LackeyCCG o Succubus Club, de 4 a 5 jugadores.<br>
+          <p><strong>💻 Mesas virtuales</strong>: partidas en LackeyCCG, Succubus Club o Meia Lua, de 4 a 5 jugadores.<br>
           <strong>📍 Eventos presenciales</strong>: reuniones en una tienda o casa, sin límite de asistentes.<br>
           Cambia entre las dos con las pestañas de arriba.</p>
         </section>
@@ -76,6 +76,7 @@
           <h4 class="text-sm font-bold text-white mb-1">Crear una mesa o evento</h4>
           <ul class="list-disc pl-5 space-y-1">
             <li>Toca <strong>➕ Crear</strong> y llena los datos.</li>
+            <li>Si juegas en <strong>Meia Lua</strong>, elige Casual o Jyhad (puntúa para el ranking de Meia Lua) y, si quieres, pega el enlace de invitación de tu mesa. Te recomendamos crearla como privada en Meia Lua: el enlace dura 3 días y solo lo ven quienes se anotan a la mesa. Las mesas públicas se cierran a los 15 minutos si se quedan sin nadie.</li>
             <li>Solo tú puedes editar o cerrar tu mesa, quitar jugadores o anotar a otras personas. Funciona desde cualquier dispositivo en el que entres con tu cuenta de Google.</li>
             <li>Si eliges una hora de madrugada (00:00 a 05:59), el sitio te pregunta qué noche quieres decir.</li>
             <li>Los eventos presenciales pueden repetirse <strong>🔁 cada semana</strong>: el enlace no cambia y la lista de asistentes empieza vacía cada semana.</li>
@@ -394,9 +395,43 @@
             <select id="tablePlatform" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-wine-500">
               <option value="Lackey">LackeyCCG</option>
               <option value="Succubus Club">Succubus Club</option>
+              <option value="Meia Lua">Meia Lua</option>
             </select>
           </div>
-          <div>
+          <div id="meiaLuaFields" class="hidden col-span-full space-y-3 bg-zinc-800/50 border border-zinc-700 rounded-xl p-3">
+            <fieldset>
+              <legend class="block text-xs font-semibold text-zinc-400 mb-1">Tipo de mesa</legend>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="flex items-center justify-center h-11 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold text-zinc-300 cursor-pointer has-[:checked]:bg-wine-600 has-[:checked]:border-wine-600 has-[:checked]:text-white">
+                  <input type="radio" name="tableTipo" id="tableTipoCasual" value="casual" class="sr-only" checked>Casual
+                </label>
+                <label class="flex items-center justify-center h-11 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold text-zinc-300 cursor-pointer has-[:checked]:bg-wine-600 has-[:checked]:border-wine-600 has-[:checked]:text-white">
+                  <input type="radio" name="tableTipo" id="tableTipoJyhad" value="jyhad" class="sr-only">Jyhad (liga)
+                </label>
+              </div>
+              <p class="text-xs text-zinc-400 mt-1">Jyhad puntúa para el ranking de Meia Lua.</p>
+            </fieldset>
+            <fieldset>
+              <legend class="block text-xs font-semibold text-zinc-400 mb-1">Cómo se entra a la mesa en Meia Lua</legend>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="flex items-center justify-center h-11 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold text-zinc-300 cursor-pointer has-[:checked]:bg-wine-600 has-[:checked]:border-wine-600 has-[:checked]:text-white">
+                  <input type="radio" name="tableAcceso" id="tableAccesoPublica" value="publica" class="sr-only" checked>Pública (lobby)
+                </label>
+                <label class="flex items-center justify-center h-11 rounded-lg border border-zinc-700 bg-zinc-900 text-sm font-semibold text-zinc-300 cursor-pointer has-[:checked]:bg-wine-600 has-[:checked]:border-wine-600 has-[:checked]:text-white">
+                  <input type="radio" name="tableAcceso" id="tableAccesoPrivada" value="privada" class="sr-only">Privada (enlace)
+                </label>
+              </div>
+              <p id="tableAccesoAyuda" class="text-xs text-zinc-400 mt-1">Para organizar con Elysium recomendamos Privada: una mesa pública de Meia Lua se cierra a los 15 minutos si se queda sin nadie.</p>
+            </fieldset>
+            <div id="tableMeiaLinkWrap" class="hidden">
+              <label for="tableMeiaLink" class="block text-xs font-semibold text-zinc-400 mb-1">Enlace de invitación (opcional)</label>
+              <input type="url" id="tableMeiaLink" maxlength="80" placeholder="https://meialua.app.br/mesa?m=..." class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-wine-500">
+              <p class="text-xs text-zinc-400 mt-1">Solo se aceptan enlaces que empiecen con https://meialua.app.br/mesa?m= . Se puede agregar o cambiar después. Solo lo ven quienes se anotan a la mesa.</p>
+              <p id="tableMeiaLinkCaducidad" class="text-xs text-zinc-400 mt-1">El enlace de una mesa privada de Meia Lua dura 3 días. Si tu partida es más lejana, crea la mesa en Meia Lua más cerca de la fecha y pega el enlace después con «Editar enlace de invitación».</p>
+              <p id="tableMeiaLinkError" class="hidden text-xs text-red-400 mt-1" role="alert">Ese enlace no es de Meia Lua. Debe empezar con https://meialua.app.br/mesa?m=</p>
+            </div>
+          </div>
+          <div id="tableFormatWrap">
             <label class="block text-xs font-semibold text-zinc-400 mb-1">Formato</label>
             <select id="tableFormat" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-wine-500">
               <option value="standard">Standard (Legacy)</option>
@@ -407,7 +442,7 @@
             <label class="block text-xs font-semibold text-indigo-400 mb-1">🎧 Discord</label>
             <input type="text" id="tableDiscord" placeholder="ej. VTES Español" class="w-full bg-zinc-800 border border-indigo-700/60 rounded-lg px-3 py-1.5 text-indigo-200 text-sm focus:outline-none focus:border-indigo-400">
           </div>
-          <div>
+          <div id="tablePasswordWrap">
             <label class="block text-xs font-semibold text-blue-400 mb-1">🔑 Pass Partida</label>
             <input type="text" id="tableGamePassword" placeholder="ej. vtes123" class="w-full bg-zinc-800 border border-blue-700/60 rounded-lg px-3 py-1.5 text-blue-200 text-sm focus:outline-none focus:border-blue-400">
           </div>
@@ -497,14 +532,14 @@
   <!-- Código de esta página, separado por tema (fase 2, 29 sep 2026).
        El orden importa: los primeros solo definen funciones; arranque.js va al
        final porque es el que ejecuta todo al abrir la página. -->
-  <script src="js/sesion.js?v=20261025a"></script>
-  <script src="js/fechas.js?v=20261025a"></script>
-  <script src="js/ventanas.js?v=20261025a"></script>
-  <script src="js/mesas.js?v=20261025a"></script>
-  <script src="js/compartir.js?v=20261025a"></script>
-  <script src="js/tarjetas.js?v=20261025a"></script>
-  <script src="js/avisos.js?v=20261025a"></script>
-  <script src="js/arranque.js?v=20261025a"></script>
+  <script src="js/sesion.js?v=20261201a"></script>
+  <script src="js/fechas.js?v=20261201a"></script>
+  <script src="js/ventanas.js?v=20261201a"></script>
+  <script src="js/mesas.js?v=20261201a"></script>
+  <script src="js/compartir.js?v=20261201a"></script>
+  <script src="js/tarjetas.js?v=20261201a"></script>
+  <script src="js/avisos.js?v=20261201a"></script>
+  <script src="js/arranque.js?v=20261201a"></script>
   <footer class="text-center text-xs text-zinc-500 pt-6 pb-24 px-4">
     <button type="button" onclick="openAboutModal()" class="underline underline-offset-2 hover:text-zinc-300 transition py-2">Acerca de · Aviso legal</button>
   </footer>

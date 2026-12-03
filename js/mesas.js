@@ -500,10 +500,25 @@ async function crearMesa(e) {
   } else {
     recordData.platform = document.getElementById('tablePlatform').value;
     savePlatform(recordData.platform);
-    recordData.format = document.getElementById('tableFormat').value === 'v5' ? 'v5' : 'standard';
-    saveFormat(recordData.format);
     recordData.discord = document.getElementById('tableDiscord').value.trim() || '';
-    recordData.gamePassword = document.getElementById('tableGamePassword').value.trim() || '';
+    if (esMeiaLua(recordData.platform)) {
+      // Meia Lua: tipo de mesa y, si es privada, el enlace de invitación (opcional).
+      // No lleva formato ni contraseña de partida.
+      recordData.tipoMesa = document.getElementById('tableTipoJyhad').checked ? 'jyhad' : 'casual';
+      const linkError = document.getElementById('tableMeiaLinkError');
+      const link = document.getElementById('tableAccesoPrivada').checked ? document.getElementById('tableMeiaLink').value.trim() : '';
+      if (link && !esEnlaceMeiaLua(link)) {
+        linkError.classList.remove('hidden');
+        document.getElementById('tableMeiaLink').focus();
+        return;
+      }
+      linkError.classList.add('hidden');
+      if (link) recordData.enlaceMesa = link;
+    } else {
+      recordData.format = document.getElementById('tableFormat').value === 'v5' ? 'v5' : 'standard';
+      saveFormat(recordData.format);
+      recordData.gamePassword = document.getElementById('tableGamePassword').value.trim() || '';
+    }
     // Mesa privada: se muestra plegada al final de la lista (sección 5.37)
     if (document.getElementById('tablePrivada').checked) recordData.privada = true;
   }
@@ -585,7 +600,7 @@ async function crearMesa(e) {
 // Acceso libre (dato informativo), ahora en la ventana propia del sitio.
 // Se lee el valor actual de la mesa en vez de pasarlo en el botón.
 // ---------------------------------------------------------------------
-async function editTableField(tableId, field, { title, label, placeholder = '', type = 'text', validate = null, doneText, maxLength = null }) {
+async function editTableField(tableId, field, { title, label, placeholder = '', type = 'text', validate = null, doneText, maxLength = null, emptyAsNull = false }) {
   const t = currentGlobalData.find(item => item.id === tableId);
   if (!t) return showToast('❌ Esta mesa ya no existe.', 'error');
   if (!(await authorizeTableAction(t))) return;
@@ -596,13 +611,27 @@ async function editTableField(tableId, field, { title, label, placeholder = '', 
     validate
   });
   if (value === null) return;
-  db.ref(`vtes_records/${tableId}`).update({ [field]: value })
+  // Con emptyAsNull, dejar el campo vacío quita el dato (en vez de guardar un texto vacío)
+  db.ref(`vtes_records/${tableId}`).update({ [field]: (emptyAsNull && value === '') ? null : value })
     .then(() => showToast(doneText))
     .catch(() => showToast('❌ No se pudo guardar. Revisa tu conexión.', 'error'));
 }
 
 function editCustomTableDiscord(tableId) {
   editTableField(tableId, 'discord', { title: '🎧 Discord', label: 'Servidor / Canal de Discord', placeholder: 'ej. VTES Español', doneText: '✅ Discord actualizado' });
+}
+
+function editCustomTableMeiaLink(tableId) {
+  editTableField(tableId, 'enlaceMesa', {
+    title: 'Enlace de invitación de Meia Lua',
+    label: 'Enlace (déjalo vacío para quitarlo)',
+    placeholder: 'https://meialua.app.br/mesa?m=...',
+    type: 'url',
+    maxLength: 80,
+    emptyAsNull: true,
+    validate: (value) => (!value || esEnlaceMeiaLua(value)) ? null : 'Debe empezar con https://meialua.app.br/mesa?m=',
+    doneText: '✅ Enlace actualizado'
+  });
 }
 
 function editCustomTableGamePassword(tableId) {
@@ -751,6 +780,12 @@ async function openSimilarTable(tableId) {
   const platformSelect = document.getElementById('tablePlatform');
   if (t.platform && [...platformSelect.options].some(o => o.value === t.platform)) platformSelect.value = t.platform;
   if (t.format === 'standard' || t.format === 'v5') document.getElementById('tableFormat').value = t.format;
+  // Meia Lua: se copia el tipo, pero nunca el enlace de invitación (es de la otra mesa)
+  document.getElementById(t.tipoMesa === 'jyhad' ? 'tableTipoJyhad' : 'tableTipoCasual').checked = true;
+  document.getElementById('tableAccesoPublica').checked = true;
+  document.getElementById('tableMeiaLink').value = '';
+  document.getElementById('tableMeiaLinkError').classList.add('hidden');
+  actualizarCamposPlataforma();
   document.getElementById('tableDiscord').value = '';
   document.getElementById('tableGamePassword').value = '';
   document.getElementById('tableNotes').value = '';

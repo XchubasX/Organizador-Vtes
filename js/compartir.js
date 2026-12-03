@@ -83,7 +83,8 @@ function shareTableInvitation(tableId) {
     const timeEsp = timeIn('es-ES', 'Europe/Madrid');
     const timeChi = timeIn('es-ES', 'America/Santiago');
 
-    msg += `💻 *Plataforma:* ${t.platform || 'Lackey'}\n`;
+    // Meia Lua: se dice el tipo; el enlace de invitación nunca va en el mensaje
+    msg += `💻 *Plataforma:* ${t.platform || 'Lackey'}${esMeiaLua(t.platform) ? ' · ' + meiaLuaTipoLabel(t) : ''}\n`;
     if (t.format) msg += `🃏 *Formato:* ${formatLabel(t.format)}\n`;
     msg += `👥 *Jugadores:* ${playersCount}/5\n`;
     if (t.discord) msg += `🎧 *Discord:* ${t.discord}\n`;
@@ -182,7 +183,7 @@ function buildCalendarEvent(t) {
   if (isPresencial) {
     if (t.mapsLink && isValidHttpUrl(t.mapsLink)) details.push(`Ubicación: ${t.mapsLink}`);
   } else {
-    details.push(`Plataforma: ${t.platform || 'Lackey'}`);
+    details.push(`Plataforma: ${t.platform || 'Lackey'}${esMeiaLua(t.platform) ? ' · ' + meiaLuaTipoLabel(t) : ''}`);
     if (t.discord) details.push(`Discord: ${t.discord}`);
   }
   if (t.format) details.push(`Formato: ${formatLabel(t.format)}`);

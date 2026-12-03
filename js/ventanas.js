@@ -48,6 +48,40 @@ function prefillCreatorNick() {
   // Y el último formato usado (Standard (Legacy) / V5)
   const format = getSavedFormat();
   if (format === 'standard' || format === 'v5') document.getElementById('tableFormat').value = format;
+  actualizarCamposPlataforma();
+}
+
+// ---------------------------------------------------------------------
+// MEIA LUA COMO PLATAFORMA (1 dic 2026)
+// Meia Lua (meialua.app.br) es un sitio brasileño para jugar VTES en línea.
+// Con esa plataforma el formulario pide el tipo (Casual / Jyhad) y, si la mesa
+// es privada, el enlace de invitación; Discord se queda y la contraseña de
+// partida y el formato se esconden. El enlace solo lo ven en la tarjeta
+// quienes se anotan (se esconde en la pantalla; la base de datos es de lectura pública).
+// ---------------------------------------------------------------------
+function esMeiaLua(platform) {
+  return (platform || '').toLowerCase().includes('meia');
+}
+
+// Solo enlaces de mesa de Meia Lua: https://meialua.app.br/mesa?m=<código>
+function esEnlaceMeiaLua(str) {
+  return typeof str === 'string' && str.length < 80 && /^https:\/\/meialua\.app\.br\/mesa\?m=[A-Za-z0-9_-]{4,32}$/.test(str);
+}
+
+// "Casual" / "Jyhad (puntúa)" para mesas de Meia Lua; vacío para las demás
+function meiaLuaTipoLabel(t) {
+  if (!esMeiaLua(t && t.platform)) return '';
+  return t.tipoMesa === 'jyhad' ? 'Jyhad (puntúa)' : 'Casual';
+}
+
+// Muestra u oculta los campos del formulario según la plataforma elegida
+function actualizarCamposPlataforma() {
+  const meia = esMeiaLua(document.getElementById('tablePlatform').value);
+  document.getElementById('meiaLuaFields').classList.toggle('hidden', !meia);
+  document.getElementById('tableFormatWrap').classList.toggle('hidden', meia);
+  document.getElementById('tablePasswordWrap').classList.toggle('hidden', meia);
+  const privada = document.getElementById('tableAccesoPrivada').checked;
+  document.getElementById('tableMeiaLinkWrap').classList.toggle('hidden', !(meia && privada));
 }
 
 // ---------------------------------------------------------------------

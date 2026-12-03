@@ -126,7 +126,10 @@ function mesaCupoSvg(count) {
 }
 
 function platformLabel(platform) {
-  return (platform || '').toLowerCase().includes('lackey') ? 'LackeyCCG' : 'Succubus Club';
+  const p = (platform || '').toLowerCase();
+  if (p.includes('lackey')) return 'LackeyCCG';
+  if (p.includes('meia')) return 'Meia Lua';
+  return 'Succubus Club';
 }
 
 // Formato de mesa virtual: Standard (Legacy) o V5
@@ -307,7 +310,7 @@ function renderCustomTables(tables, container) {
     // Línea de datos: "LackeyCCG · V5 · Organizas tú" / "Presencial · cada jueves"
     const datos = isPresencial
       ? ['Presencial', t.recurrence === 'weekly' ? `cada ${escapeHtml(weekdayInZone(t.utcTime, t.originTz))}` : '']
-      : [platformLabel(t.platform || 'Lackey'), t.format ? formatLabel(t.format) : ''];
+      : [platformLabel(t.platform || 'Lackey'), esMeiaLua(t.platform) ? meiaLuaTipoLabel(t) : (t.format ? formatLabel(t.format) : '')];
     // Mesas virtuales: quién la organiza (su propia entrada lleva la llave de su cuenta).
     // Si el organizador ya salió de la mesa, no se muestra nombre.
     const orgNick = (!isPresencial && !iOwn) ? organizerNick(t) : '';
@@ -315,20 +318,40 @@ function renderCustomTables(tables, container) {
       + (iOwn ? ' · <span class="text-purple-300 font-semibold">Organizas tú</span>'
         : orgNick ? ` · Organiza <span class="text-zinc-100 font-semibold">${escapeHtml(orgNick)}</span>` : '');
 
-    // Discord y contraseña: siempre visibles (también para espectadores)
+    // Discord y contraseña: siempre visibles (también para espectadores).
+    // Meia Lua: en lugar de la contraseña va su bloque (lobby o enlace de invitación);
+    // el enlace solo lo ven quienes ya están anotados (y el organizador / administrador).
     const pwdId = `gamepwd-${escapeHtml(t.id)}`;
-    const partidaHtml = `
-      <div class="bg-zinc-800 rounded-lg px-3 py-2.5 space-y-2 text-sm">
+    const meia = !isPresencial && esMeiaLua(t.platform);
+    const enlaceMeia = meia && esEnlaceMeiaLua(t.enlaceMesa) ? t.enlaceMesa : '';
+    const veEnlaceMeia = alreadyIn || manage;
+    const flechaExterna = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="inline-block"><path d="M4 2h6v6M10 2L3 9"/></svg>';
+    const botonEnlaceMeia = 'flex items-center justify-center gap-2 h-11 rounded-lg border border-wine-300 text-wine-100 hover:bg-wine-950 font-bold text-[15px] transition';
+    const meiaHtml = !meia ? '' : `
+        <div class="space-y-2">
+          ${enlaceMeia
+            ? (veEnlaceMeia
+              ? `<span class="block"><span class="text-zinc-400">Meia Lua</span>&nbsp; Mesa privada. Entra con el enlace de invitación.</span>
+                 <a href="${escapeHtml(enlaceMeia)}" target="_blank" rel="noopener noreferrer" class="${botonEnlaceMeia}">Abrir mesa en Meia Lua ${flechaExterna}</a>`
+              : `<span class="block"><span class="text-zinc-400">Meia Lua</span>&nbsp; Mesa privada. El enlace de invitación lo ven quienes se anotan a la mesa.</span>`)
+            : `<span class="block"><span class="text-zinc-400">Meia Lua</span>&nbsp; Búscala en el lobby por el nombre de la mesa.</span>
+               <a href="https://meialua.app.br/lobby" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-wine-300 hover:text-wine-100 font-semibold underline py-1">Ir al lobby de Meia Lua ${flechaExterna}</a>`}
+          ${manage ? `<button onclick="editCustomTableMeiaLink('${id}')" class="block text-zinc-400 hover:text-white text-[13px] py-1">${t.enlaceMesa ? 'Editar enlace de invitación' : 'Agregar enlace de invitación'}</button>` : ''}
+        </div>`;
+    const discordFila = `
         <div class="flex items-center justify-between gap-2">
           <span class="min-w-0"><span class="text-zinc-400">Discord</span>&nbsp; ${t.discord ? `<span class="text-zinc-100 font-semibold break-all">${escapeHtml(t.discord)}</span>` : `<span class="text-zinc-500 italic">No especificado</span>`}</span>
           ${manage ? `<button onclick="editCustomTableDiscord('${id}')" class="text-zinc-400 hover:text-white text-[13px] shrink-0 py-1">${t.discord ? 'Editar' : 'Definir'}</button>` : ''}
-        </div>
+        </div>`;
+    const contrasenaFila = meia ? '' : `
         <div class="flex items-center justify-between gap-2">
           <span class="min-w-0"><span class="text-zinc-400">Contraseña</span>&nbsp; ${t.gamePassword
             ? `<span id="${pwdId}-puntos" class="text-zinc-100 font-mono font-semibold">••••••</span><span id="${pwdId}" class="hidden text-zinc-100 font-mono font-semibold select-all break-all">${escapeHtml(t.gamePassword)}</span> <button id="${pwdId}-boton" onclick="togglePasswordView('gamepwd-${id}')" class="text-wine-300 hover:text-wine-100 font-semibold underline py-1 ml-1">Ver</button>`
             : `<span class="text-zinc-500 italic">Sin contraseña</span>`}</span>
           ${manage ? `<button onclick="editCustomTableGamePassword('${id}')" class="text-zinc-400 hover:text-white text-[13px] shrink-0 py-1">${t.gamePassword ? 'Editar' : 'Definir'}</button>` : ''}
-        </div>
+        </div>`;
+    const partidaHtml = `
+      <div class="bg-zinc-800 rounded-lg px-3 py-2.5 space-y-2 text-sm">${meiaHtml}${discordFila}${contrasenaFila}
       </div>
     `;
 
