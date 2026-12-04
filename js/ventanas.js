@@ -85,6 +85,58 @@ function actualizarCamposPlataforma() {
 }
 
 // ---------------------------------------------------------------------
+// SUCCUBUS CLUB: ENLACE AUTOMÁTICO A LA SALA (3 dic 2026)
+// succubus-club.net/join/<nombre> entra a la sala con ese nombre y, si no existe,
+// ofrece crearla. La sala se llama como la mesa. Elysium solo arma el enlace.
+// ---------------------------------------------------------------------
+function esSuccubus(platform) {
+  return (platform || '').toLowerCase().includes('succubus');
+}
+
+// Misma transformación que usa Succubus para sus enlaces (src/shared/multiplayer/roomSlug.ts):
+// quita acentos y apóstrofos, y cambia lo que no sea letra o número por un guion.
+function nombreSalaSuccubus(name) {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/['’]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+// Vacío si el nombre no tiene ninguna letra ni número (no hay enlace posible)
+function enlaceSalaSuccubus(name) {
+  const slug = nombreSalaSuccubus(name);
+  return slug ? 'https://succubus-club.net/join/' + encodeURIComponent(slug) : '';
+}
+
+// Succubus bloquea el juego en celulares; se detecta igual que lo hace su sitio
+// (agente del navegador, o pantalla táctil pequeña aunque se pida "sitio de escritorio").
+function esCelularParaSuccubus() {
+  if (navigator.userAgentData && navigator.userAgentData.mobile) return true;
+  if (/Android.+Mobile|iPhone|iPod|Windows Phone|Mobi/i.test(navigator.userAgent)) return true;
+  return window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+}
+
+async function copiarEnlaceSala(url) {
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast('🔗 Enlace de la sala copiado');
+  } catch (e) {
+    showToast('No se pudo copiar. El enlace es: ' + url, 'error');
+  }
+}
+
+async function compartirEnlaceSala(url) {
+  if (!navigator.share) return copiarEnlaceSala(url);
+  try {
+    await navigator.share({ title: 'Sala de Succubus Club', url });
+  } catch (e) {
+    if (e && e.name !== 'AbortError') copiarEnlaceSala(url);
+  }
+}
+
+// ---------------------------------------------------------------------
 // RECORDAR LA ÚLTIMA PLATAFORMA (solo en el navegador de cada persona)
 // ---------------------------------------------------------------------
 const LAST_PLATFORM_KEY = 'vtes_last_platform';

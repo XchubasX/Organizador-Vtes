@@ -338,6 +338,25 @@ function renderCustomTables(tables, container) {
                <a href="https://meialua.app.br/lobby" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-wine-300 hover:text-wine-100 font-semibold underline py-1">Ir al lobby de Meia Lua ${flechaExterna}</a>`}
           ${manage ? `<button onclick="editCustomTableMeiaLink('${id}')" class="block text-zinc-400 hover:text-white text-[13px] py-1">${t.enlaceMesa ? 'Editar enlace de invitación' : 'Agregar enlace de invitación'}</button>` : ''}
         </div>`;
+    // Succubus Club (virtual): botón a la sala, solo para anotados (y organizador / administrador).
+    // Como con Meia Lua, solo se esconde en la pantalla.
+    const succubus = !isPresencial && esSuccubus(t.platform);
+    const urlSala = succubus ? enlaceSalaSuccubus(t.name) : '';
+    const botonSala = `w-full ${botonEnlaceMeia}`;
+    const ayudaSala = (texto) => `<span class="block text-xs text-zinc-400">${texto}</span>`;
+    const succubusHtml = !urlSala ? '' : !veEnlaceMeia ? `
+        <div class="sala-succubus">${ayudaSala('El botón para entrar a la sala lo ven quienes se anotan a la mesa.')}</div>` : `
+        <div class="sala-succubus space-y-2">
+          <span class="block"><span class="text-zinc-400">Sala</span>&nbsp; <span class="text-zinc-100 font-semibold break-words">${escapeHtml(nombreSalaSuccubus(t.name).replace(/-/g, ' '))}</span></span>
+          ${esCelularParaSuccubus()
+            ? `<span class="block text-zinc-200 font-bold">Se juega desde computadora</span>
+               ${ayudaSala('Succubus Club no funciona en celular. Manda el enlace a tu computadora o ábrelo desde ahí en Elysium.')}
+               <button type="button" onclick="copiarEnlaceSala('${escapeJsAttr(urlSala)}')" class="${botonSala}">Copiar enlace</button>
+               <button type="button" onclick="compartirEnlaceSala('${escapeJsAttr(urlSala)}')" class="${botonSala}">Compartir enlace</button>`
+            : `<a href="${escapeHtml(urlSala)}" target="_blank" rel="noopener noreferrer" class="${botonSala}">Jugar en Succubus Club ${flechaExterna}</a>
+               ${ayudaSala('El primero en llegar crea la sala (con el nombre de la mesa). Los demás entran directo. Si te pide crearla, avisa antes al grupo para no abrir dos.')}`}
+          ${t.gamePassword ? ayudaSala('Si creas la sala, pon en Succubus la misma contraseña de esta mesa.') : ''}
+        </div>`;
     const discordFila = `
         <div class="flex items-center justify-between gap-2">
           <span class="min-w-0"><span class="text-zinc-400">Discord</span>&nbsp; ${t.discord ? `<span class="text-zinc-100 font-semibold break-all">${escapeHtml(t.discord)}</span>` : `<span class="text-zinc-500 italic">No especificado</span>`}</span>
@@ -351,7 +370,7 @@ function renderCustomTables(tables, container) {
           ${manage ? `<button onclick="editCustomTableGamePassword('${id}')" class="text-zinc-400 hover:text-white text-[13px] shrink-0 py-1">${t.gamePassword ? 'Editar' : 'Definir'}</button>` : ''}
         </div>`;
     const partidaHtml = `
-      <div class="bg-zinc-800 rounded-lg px-3 py-2.5 space-y-2 text-sm">${meiaHtml}${discordFila}${contrasenaFila}
+      <div class="bg-zinc-800 rounded-lg px-3 py-2.5 space-y-2 text-sm">${meiaHtml}${discordFila}${succubusHtml}${contrasenaFila}
       </div>
     `;
 
