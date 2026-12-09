@@ -231,7 +231,7 @@
         <div id="formatBar"></div>
         <div class="hscroll">
           <table>
-            <thead><tr><th>Formato</th><th class="n">Mesas</th><th class="n">% del total</th><th class="n">Se llenaron</th><th class="n">Jugadores distintos</th></tr></thead>
+            <thead><tr><th>Formato</th><th class="n">Mesas</th><th class="n">% del total</th><th class="n">Llegaron a 5</th><th class="n">Jugadores distintos</th></tr></thead>
             <tbody id="formatRows"></tbody>
           </table>
         </div>
@@ -792,11 +792,11 @@
     }
 
     function renderFormats(virtualRecords, now, weekLabels, weekIndex) {
-      const groups = FORMATS.map(f => ({ ...f, tables: 0, past: 0, filled: 0, players: new Set() }));
+      const groups = FORMATS.map(f => ({ ...f, tables: 0, past: 0, filled: 0, four: 0, players: new Set() }));
       virtualRecords.forEach(r => {
         const g = groups.find(x => x.key === (r.format === 'standard' || r.format === 'v5' ? r.format : 'none'));
         g.tables++;
-        if (r.start <= now) { g.past++; if (r.filled) g.filled++; }
+        if (r.start <= now) { g.past++; if (r.filled5) g.filled++; else if (r.filled) g.four++; } // filled = llegó a 5
         r.playerKeys.forEach(k => g.players.add(k));
       });
       // Los porcentajes se calculan SOLO con mesas que tienen formato; las
@@ -833,7 +833,7 @@
 
       // Tabla por formato
       document.getElementById('formatRows').innerHTML = shown.map(g => {
-        const fillTxt = g.past ? `${Math.round(g.filled / g.past * 100)}% <span style="color:var(--dim)">(${g.filled} de ${g.past})</span>` : '—';
+        const fillTxt = g.past ? `${Math.round(g.filled / g.past * 100)}% <span style="color:var(--dim)">(${g.filled} de ${g.past})</span>${g.four ? `<span style="display:block;color:var(--dim);font-size:12.5px">+${g.four} en 4</span>` : ''}` : '—';
         return `<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(${g.color});margin-right:8px;vertical-align:-1px"></span>${escapeHtml(g.label)}</td><td class="n">${g.tables}</td><td class="n">${total ? Math.round(g.tables / total * 100) + '%' : '—'}</td><td class="n">${fillTxt}</td><td class="n">${g.players.size}</td></tr>`;
       }).join('');
 
@@ -854,7 +854,7 @@
         ans = `<b>${escapeHtml(lead.label)}</b> es el formato más jugado: <b>${Math.round(lead.tables / known * 100)}%</b> de las mesas con formato (${lead.tables} de ${known}).`;
         if (std.past >= 3 && v5.past >= 3) {
           const rs = std.filled / std.past, rv = v5.filled / v5.past;
-          if (Math.abs(rs - rv) >= 0.15) ans += ` Las mesas <b>${rs > rv ? 'Standard (Legacy)' : 'V5'}</b> se llenan más (${Math.round(Math.max(rs, rv) * 100)}% contra ${Math.round(Math.min(rs, rv) * 100)}%).`;
+          if (Math.abs(rs - rv) >= 0.15) ans += ` Las mesas <b>${rs > rv ? 'Standard (Legacy)' : 'V5'}</b> llegan más a 5 (${Math.round(Math.max(rs, rv) * 100)}% contra ${Math.round(Math.min(rs, rv) * 100)}%).`;
         }
       }
       document.getElementById('ansFormat').innerHTML = ans;
