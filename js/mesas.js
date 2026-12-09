@@ -482,7 +482,8 @@ async function crearMesa(e) {
 
     // El link de Maps es opcional, pero si se escribe debe ser un link real
     const mapsError = document.getElementById('tableMapsLinkError');
-    if (mapsLink && !isValidHttpUrl(mapsLink)) {
+    if (mapsLink && !isGoogleMapsUrl(mapsLink)) {
+      mapsError.textContent = MAPS_LINK_ERROR;
       mapsError.classList.remove('hidden');
       document.getElementById('tableMapsLink').focus();
       return;
@@ -655,7 +656,7 @@ function editCustomTableMapsLink(tableId) {
     label: 'Link (déjalo vacío para quitarlo)',
     placeholder: 'https://maps.app.goo.gl/...',
     type: 'url',
-    validate: (value) => (value === '' || isValidHttpUrl(value)) ? null : 'Pega un link que empiece con https:// (por ejemplo, de Google Maps).',
+    validate: (value) => (value === '' || isGoogleMapsUrl(value)) ? null : MAPS_LINK_ERROR,
     doneText: '✅ Link de ubicación actualizado'
   });
 }

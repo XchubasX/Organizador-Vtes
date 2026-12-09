@@ -374,8 +374,8 @@ function renderCustomTables(tables, container) {
       </div>
     `;
 
-    // Solo se muestra el enlace de mapa si el link es un link real (http/https)
-    const hasValidMap = t.mapsLink && isValidHttpUrl(t.mapsLink);
+    // Solo se muestra el enlace de mapa si es un link de Google Maps válido
+    const hasValidMap = t.mapsLink && isGoogleMapsUrl(t.mapsLink);
     const venueHtml = `
       <div class="bg-zinc-800 rounded-lg px-3 py-2.5 flex items-center justify-between gap-3 text-sm">
         <span class="min-w-0">

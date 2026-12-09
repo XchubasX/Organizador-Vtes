@@ -45,7 +45,9 @@ function shareTableInvitation(tableId) {
     if (t.recurrence === 'weekly') msg += `🔁 *Se repite:* cada ${weekdayInZone(t.utcTime, t.originTz)}\n`;
     msg += `👥 *Asistentes confirmados:* ${playersCount}\n`;
     msg += `📅 *Cuándo:* ${localWhen}\n`;
-    if (t.mapsLink) msg += `🗺️ *Ubicación:* ${t.mapsLink}\n`;
+    // Solo va el link si es de Google Maps válido; uno malo o larguísimo hace que
+    // WhatsApp en iPhone descarte el resto del mensaje
+    if (t.mapsLink && isGoogleMapsUrl(t.mapsLink)) msg += `🗺️ *Ubicación:* ${t.mapsLink}\n`;
     if (t.notes) msg += `📝 *Notas:* ${t.notes}\n`;
 
     // Agrupar asistentes por hora de llegada
@@ -181,7 +183,7 @@ function buildCalendarEvent(t) {
   const end = new Date(start.getTime() + (isPresencial ? 4 : 3) * 60 * 60 * 1000);
   const details = [];
   if (isPresencial) {
-    if (t.mapsLink && isValidHttpUrl(t.mapsLink)) details.push(`Ubicación: ${t.mapsLink}`);
+    if (t.mapsLink && isGoogleMapsUrl(t.mapsLink)) details.push(`Ubicación: ${t.mapsLink}`);
   } else {
     details.push(`Plataforma: ${t.platform || 'Lackey'}${esMeiaLua(t.platform) ? ' · ' + meiaLuaTipoLabel(t) : ''}`);
     if (t.discord) details.push(`Discord: ${t.discord}`);
