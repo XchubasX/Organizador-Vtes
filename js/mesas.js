@@ -10,7 +10,8 @@
 // mesa se cierra o vence (estadisticas.html la usa para las gráficas y
 // borra sola las fichas de más de 12 meses). Contiene solo: tipo, fecha
 // de juego, fecha de creación, zona horaria, ciudad/país, nicks que se
-// unieron y si una mesa virtual llegó a 4+ jugadores.
+// unieron y si una mesa virtual llegó a 4+ jugadores (filled) y a 5
+// (filled5, desde el 9 dic 2026; requiere su regla en stats/tablesLog).
 // Los datos base (tipo, fecha, zona, ciudad) se reescriben en cada
 // escritura: así las mesas creadas antes de que existiera la ficha
 // también quedan registradas en cuanto alguien se une o edita.
@@ -335,6 +336,7 @@ function addPlayerToTable(tableId, nick, arrival, asSub = false) {
       updates[`stats/tablesLog/${logKey}/players/${tableLogNickKey(nick)}`] = nick;
       if (key === uid) updates[`stats/tablesLog/${logKey}/uids/${uid}`] = true;
       if (entries.length + 1 >= 4) updates[`stats/tablesLog/${logKey}/filled`] = true;
+      if (entries.length + 1 >= 5) updates[`stats/tablesLog/${logKey}/filled5`] = true;
     }
 
     if (key === uid) saveNick(nick);
@@ -750,6 +752,7 @@ function leaveTable(tableId, ref) {
       const promotedUid = entryUidForStats(promoted);
       if (promotedUid) updates[`stats/tablesLog/${logKey}/uids/${promotedUid}`] = true;
       if (before.length >= 4) updates[`stats/tablesLog/${logKey}/filled`] = true;
+      if (before.length >= 5) updates[`stats/tablesLog/${logKey}/filled5`] = true;
     }
 
     updateWithStats(updates).then(() => {
