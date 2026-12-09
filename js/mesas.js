@@ -34,11 +34,25 @@ function tableLogKey(tableId, t) {
 // Guarda primero la mesa y después, por separado, las estadísticas.
 // Así, si las reglas rechazan algo de las estadísticas (por ejemplo, en
 // una ficha antigua), crear, unirse, salir o editar sigue funcionando.
+// La cuenta del organizador (owner) de la ficha va en una tercera escritura
+// aparte: las reglas solo la aceptan cuando la ficha aún no la tiene. Si
+// fuera junto con lo demás, Firebase rechazaba la escritura completa cada
+// vez que alguien se unía a una mesa ya creada, y su nick no quedaba
+// registrado (pasó del 29 sep al 9 dic 2026).
 function updateWithStats(updates) {
-  const main = {}, stats = {};
-  Object.entries(updates).forEach(([k, v]) => { (k.startsWith('stats/') ? stats : main)[k] = v; });
+  const main = {}, stats = {}, ownerOnce = {};
+  Object.entries(updates).forEach(([k, v]) => {
+    if (!k.startsWith('stats/')) main[k] = v;
+    else if (/^stats\/tablesLog\/[^/]+\/owner$/.test(k)) ownerOnce[k] = v;
+    else stats[k] = v;
+  });
   return db.ref().update(main).then(() => {
-    if (Object.keys(stats).length) db.ref().update(stats).catch(e => console.warn('Estadísticas no guardadas:', e && e.message));
+    const saveStats = Object.keys(stats).length
+      ? db.ref().update(stats).then(() => true, e => { console.warn('Estadísticas no guardadas:', e && e.message); return false; })
+      : Promise.resolve(true);
+    // Solo si la ficha se guardó. Si ya tiene organizador, las reglas lo
+    // rechazan: es lo esperado y no se avisa.
+    if (Object.keys(ownerOnce).length) saveStats.then(ok => { if (ok) db.ref().update(ownerOnce).catch(() => {}); });
   });
 }
 
