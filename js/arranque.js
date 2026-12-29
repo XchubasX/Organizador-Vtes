@@ -102,6 +102,13 @@ setInterval(() => {
 }, 60000);
 document.getElementById('editScheduleForm').addEventListener('submit', guardarHorario);
 document.getElementById('joinForm').addEventListener('submit', enviarUnirse);
+document.getElementById('joinVotoIgual').addEventListener('click', () => {
+  document.querySelectorAll('input[name="joinVoto"]').forEach(c => { c.checked = true; });
+});
+// Mesas «A decidir»: el plazo de 15 minutos llega sin que cambie ningún dato
+setInterval(() => {
+  if (currentGlobalData.some(t => decidirPlataforma(t))) renderAll(currentGlobalData);
+}, 30000);
 
 // ---------------------------------------------------------------------
 // URL POR CIUDAD (ej. https://.../Zaragoza)

@@ -86,8 +86,8 @@ function shareTableInvitation(tableId) {
     const timeChi = timeIn('es-ES', 'America/Santiago');
 
     // Meia Lua: se dice el tipo; el enlace de invitación nunca va en el mensaje
-    msg += `💻 *Plataforma:* ${t.platform || 'Lackey'}${meiaLuaTipoLabel(t) ? ' · ' + meiaLuaTipoLabel(t) : ''}\n`;
-    if (t.format) msg += `🃏 *Formato:* ${formatLabel(t.format)}\n`;
+    msg += `💻 *Plataforma:* ${porDecidir(t) ? 'A decidir (se vota al unirse)' : (t.platform || 'Lackey')}${meiaLuaTipoLabel(t) ? ' · ' + meiaLuaTipoLabel(t) : ''}\n`;
+    if (t.format && !esMeiaLua(t.platform)) msg += `🃏 *Formato:* ${formatLabel(t.format)}\n`;
     msg += `👥 *Jugadores:* ${playersCount}/5\n`;
     if (t.discord) msg += `🎧 *Discord:* ${t.discord}\n`;
     if (t.notes) msg += `📝 *Notas:* ${t.notes}\n`;

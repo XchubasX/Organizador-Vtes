@@ -127,6 +127,7 @@ function mesaCupoSvg(count) {
 
 function platformLabel(platform) {
   const p = (platform || '').toLowerCase();
+  if (p.includes('decidir')) return 'Plataforma por decidir';
   if (p.includes('lackey')) return 'LackeyCCG';
   if (p.includes('meia')) return 'Meia Lua';
   return 'Succubus Club';
@@ -209,6 +210,7 @@ function clearPresencialFilters() {
 }
 
 function renderAll(allData) {
+  aplicarVotaciones(allData);
   const customTablesContainer = document.getElementById('customTablesContainer');
 
   // Contadores de las pestañas (total de cada modalidad, sin filtros)
@@ -334,7 +336,7 @@ function renderCustomTables(tables, container) {
               ? `<span class="block"><span class="text-zinc-400">Meia Lua</span>&nbsp; Mesa privada. Entra con el enlace de invitación.</span>
                  <a href="${escapeHtml(enlaceMeia)}" target="_blank" rel="noopener noreferrer" class="${botonEnlaceMeia}">Abrir mesa en Meia Lua ${flechaExterna}</a>`
               : `<span class="block"><span class="text-zinc-400">Meia Lua</span>&nbsp; Mesa privada. El enlace de invitación lo ven quienes se anotan a la mesa.</span>`)
-            : `<span class="block"><span class="text-zinc-400">Meia Lua</span>&nbsp; Búscala en el lobby por el nombre de la mesa.</span>
+            : `<span class="block"><span class="text-zinc-400">Meia Lua</span>&nbsp; ${t.votacion ? 'Quien organiza la crea allá y pega el enlace aquí; si es pública, búscala en el lobby por el nombre.' : 'Búscala en el lobby por el nombre de la mesa.'}</span>
                <a href="https://meialua.app.br/lobby" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-wine-300 hover:text-wine-100 font-semibold underline py-1">Ir al lobby de Meia Lua ${flechaExterna}</a>`}
           ${manage ? `<button onclick="editCustomTableMeiaLink('${id}')" class="block text-zinc-400 hover:text-white text-[13px] py-1">${t.enlaceMesa ? 'Editar enlace de invitación' : 'Agregar enlace de invitación'}</button>` : ''}
         </div>`;
@@ -369,6 +371,30 @@ function renderCustomTables(tables, container) {
             : `<span class="text-zinc-500 italic">Sin contraseña</span>`}</span>
           ${manage ? `<button onclick="editCustomTableGamePassword('${id}')" class="text-zinc-400 hover:text-white text-[13px] shrink-0 py-1">${t.gamePassword ? 'Editar' : 'Definir'}</button>` : ''}
         </div>`;
+    // Mesa «A decidir»: la votación mientras está abierta y el resultado después
+    const votaAbierta = porDecidir(t);
+    const conteo = t.votacion ? contarVotos(t) : [];
+    const miVoto = roster.players.some(p => p.key && p.key === myUid());
+    // Si alguien salió a última hora y los votos que quedan ya no respaldan el resultado, no se muestran
+    const votosGanadora = (conteo.find(c => c.valor === t.platform) || {}).votos;
+    const conteoCoherente = votosGanadora === Math.max(0, ...conteo.map(c => c.votos));
+    const votacionHtml = !t.votacion || isPresencial ? '' : votaAbierta ? `
+      <div class="votacion bg-zinc-800 rounded-lg px-3 py-2.5 space-y-2 text-sm">
+        <span class="block text-xs font-semibold text-zinc-400">Votación</span>
+        ${conteo.map(c => `
+        <div class="grid grid-cols-[104px_1fr_16px] items-center gap-2.5">
+          <span>${c.nombre}</span>
+          <span class="block h-2 rounded bg-zinc-700 overflow-hidden"><span class="block h-2 bg-wine-400" style="width:${count ? Math.round(c.votos / Math.min(count, 5) * 100) : 0}%"></span></span>
+          <strong class="text-zinc-100">${c.votos}</strong>
+        </div>`).join('')}
+        <span class="block text-xs text-zinc-400">Se decide al llegar a 5 jugadores, o 15 minutos antes si hay 4.</span>
+        ${miVoto ? `<button type="button" onclick="cambiarVoto('${id}')" class="w-full h-10 rounded-lg border border-zinc-600 text-zinc-200 font-semibold text-[13px]">Cambiar mi voto</button>` : ''}
+      </div>` : `
+      <div class="votacion bg-green-950 border border-green-800 rounded-lg px-3 py-2.5">
+        <span class="block text-[17px] font-bold text-green-200">Se juega en ${escapeHtml(platformLabel(t.platform))}</span>
+        <span class="block text-xs text-zinc-300">${conteoCoherente ? 'Por votación: ' + conteo.slice().sort((a, b) => b.votos - a.votos).map(c => `${c.nombre} ${c.votos}`).join(' · ') : 'Decidida por votación'}</span>
+      </div>`;
+
     const partidaHtml = `
       <div class="bg-zinc-800 rounded-lg px-3 py-2.5 space-y-2 text-sm">${meiaHtml}${discordFila}${succubusHtml}${contrasenaFila}
       </div>
@@ -483,6 +509,8 @@ function renderCustomTables(tables, container) {
         </div>` : ''}
 
         ${isPresencial ? venueHtml : ''}
+
+        ${votacionHtml}
 
         <!-- 3) Quién -->
         <div class="flex flex-wrap gap-2">

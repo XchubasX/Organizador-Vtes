@@ -36,11 +36,40 @@ export function plantilla(t) {
     .forEach(k => {
       const e = su[k] || {};
       // Solo cuenta como "con cuenta propia" si la llave es su uid (los que anota el organizador no)
-      entradas.push({ uid: e.uid && k === e.uid ? e.uid : null, nick: e.nick || '' });
+      entradas.push({ uid: e.uid && k === e.uid ? e.uid : null, key: k, voto: e.voto || '', nick: e.nick || '' });
     });
   if (t.modality === 'presencial') return { jugadores: entradas, suplentes: [] };
   return { jugadores: entradas.slice(0, MAX_JUGADORES), suplentes: entradas.slice(MAX_JUGADORES) };
 }
+
+// Mesas «A decidir»: misma regla que decidirPlataforma de js/ventanas.js
+const PLATAFORMAS_VOTO = [['l', 'Lackey'], ['s', 'Succubus Club'], ['m', 'Meia Lua']];
+export function decidirPlataforma(t, ahora) {
+  if (!t || t.modality === 'presencial' || t.votacion !== true || t.platform !== 'A decidir') return null;
+  const { jugadores } = plantilla(t);
+  const cerca = Date.parse(t.utcTime) - ahora <= 15 * 60000;
+  if (!(jugadores.length >= MAX_JUGADORES || (jugadores.length >= MIN_PARA_AVISO && cerca))) return null;
+  const conteo = PLATAFORMAS_VOTO.map(([letra, valor]) => ({ letra, valor, votos: jugadores.filter(p => (p.voto || '').includes(letra)).length }));
+  const max = Math.max(...conteo.map(c => c.votos));
+  let empatadas = conteo.filter(c => c.votos === max);
+  const orden = [...jugadores.filter(p => p.key === t.ownerUid), ...jugadores.filter(p => p.key !== t.ownerUid)];
+  for (const p of orden) {
+    if (empatadas.length === 1) break;
+    const suyas = empatadas.filter(c => (p.voto || '').includes(c.letra));
+    if (suyas.length) empatadas = suyas;
+  }
+  return empatadas[0].valor;
+}
+
+// Misma regla que debeReabrir de js/ventanas.js
+export function debeReabrir(t, ahora) {
+  if (!t || t.modality === 'presencial' || t.votacion !== true || t.platform === 'A decidir') return false;
+  return plantilla(t).jugadores.length < MAX_JUGADORES && Date.parse(t.utcTime) - ahora > 15 * 60000;
+}
+
+// Nombre para los textos; solo se menciona en mesas que se votaron
+const nombrePlataforma = p => p === 'Lackey' ? 'LackeyCCG' : p;
+const seJuegaEn = t => t.votacion === true && t.platform !== 'A decidir' ? ' Se juega en ' + nombrePlataforma(t.platform) + '.' : '';
 
 function unicos(lista) { return [...new Set(lista.filter(Boolean))]; }
 
@@ -69,7 +98,13 @@ export function planear(mesas, enviados, ahora) {
       previo: previo.previo && previo.previo.utc === t.utcTime ? { ...previo.previo } : { utc: t.utcTime }
     };
 
+    // Mesas votadas: se recuerda la plataforma para avisar si se reabre o cambia
+    if (t.votacion === true && (t.platform !== 'A decidir' || previo.plataforma)) nuevo.plataforma = t.platform;
+
     if (!yaEmpezo) {
+      if (previo.plataforma && nuevo.plataforma && previo.plataforma !== nuevo.plataforma) {
+        eventos.push({ tipo: t.platform === 'A decidir' ? 'reabierta' : 'redecidida', mesaId: id, mesa: t, uids: destinatarios });
+      }
       // ¡Mesa completa! (una sola vez por mesa)
       if (virtual && jugadores.length >= MAX_JUGADORES && !previo.completa) {
         nuevo.completa = true;
@@ -124,11 +159,13 @@ export function mensaje(ev, aparato, ahora) {
   const zona = aparato.zona;
   const nombre = (t.name || 'Tu mesa').slice(0, 60);
   const fecha = cuando(t.utcTime, zona, ahora);
-  if (ev.tipo === 'completa') return { titulo: '¡Mesa completa! 🦇', texto: nombre + ' · ' + fecha + '. Ya están los 5.' };
-  if (ev.tipo === 'entraste') return { titulo: '¡Entraste a la mesa! 🦇', texto: nombre + ' · ' + fecha + '.' + (ev.reemplazo ? ' Ocupas el lugar de ' + ev.reemplazo + ' (eras suplente).' : ' Eras suplente y ya juegas.') };
+  if (ev.tipo === 'reabierta') return { titulo: 'La plataforma vuelve a votación 🦇', texto: nombre + ' · ' + fecha + '. Quedó un lugar libre: se decide al llegar a 5, o 15 minutos antes si hay 4.' };
+  if (ev.tipo === 'redecidida') return { titulo: 'Plataforma decidida 🦇', texto: nombre + ' · ' + fecha + '.' + seJuegaEn(t) };
+  if (ev.tipo === 'completa') return { titulo: '¡Mesa completa! 🦇', texto: nombre + ' · ' + fecha + '. Ya están los 5.' + seJuegaEn(t) };
+  if (ev.tipo === 'entraste') return { titulo: '¡Entraste a la mesa! 🦇', texto: nombre + ' · ' + fecha + '.' + (ev.reemplazo ? ' Ocupas el lugar de ' + ev.reemplazo + ' (eras suplente).' : ' Eras suplente y ya juegas.') + seJuegaEn(t) };
   const faltan = Math.max(1, Math.round((Date.parse(t.utcTime) - ahora) / 60000));
   const min = faltan >= ev.minutos - 5 ? ev.minutos : faltan;
-  const donde = t.platform || '';
+  const donde = t.platform === 'A decidir' ? 'plataforma por decidir' : (t.platform || '');
   const cupo = ev.jugadores + ' de ' + MAX_JUGADORES + ' jugadores';
   return { titulo: 'En ' + min + ' minutos empieza tu mesa', texto: [nombre, fecha.replace(/^hoy /, ''), donde, cupo].filter(Boolean).join(' · ') + '. Toca para ver la mesa.' };
 }
@@ -240,9 +277,14 @@ export async function vuelta(env, ahora = Date.now()) {
   const token = await tokenGoogle(JSON.parse(env.FIREBASE_CUENTA_SERVICIO));
   const { db, enviar } = conexion(env, token);
   const [mesas, avisos, enviados, statsAvisos] = await Promise.all([db('GET', 'vtes_records'), db('GET', 'avisos'), db('GET', 'avisosEnviados'), db('GET', 'stats/avisos')]);
+  // Primero las votaciones, para que los avisos ya digan la plataforma
+  const cambios = {};
+  for (const [id, t] of Object.entries(mesas || {})) {
+    const decision = debeReabrir(t, ahora) ? 'A decidir' : decidirPlataforma(t, ahora);
+    if (decision) { t.platform = decision; cambios['vtes_records/' + id + '/platform'] = decision; }
+  }
   const { eventos, estado } = planear(mesas, enviados, ahora);
   // Primero se guarda lo enviado (si algo falla después, no se repite en la siguiente vuelta)
-  const cambios = {};
   for (const [id, v] of Object.entries(estado)) if (estable(v) !== estable((enviados || {})[id])) cambios['avisosEnviados/' + id] = v;
   const resumen = resumenAvisos(avisos);
   if (estable(resumen) !== estable(stripFecha(statsAvisos))) cambios['stats/avisos'] = { ...resumen, actualizado: ahora };

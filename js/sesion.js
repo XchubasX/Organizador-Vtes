@@ -236,7 +236,7 @@ function getEntries(t) {
     .sort((a, b) => ((su[a] && su[a].at) || 0) - ((su[b] && su[b].at) || 0) || (a < b ? -1 : 1))
     .forEach(k => {
       const e = su[k] || {};
-      out.push({ ref: `s:${k}`, key: k, legacy: false, uid: e.uid || null, nick: e.nick || '', arrival: e.arrival || null, at: e.at || 0 });
+      out.push({ ref: `s:${k}`, key: k, legacy: false, uid: e.uid || null, nick: e.nick || '', arrival: e.arrival || null, voto: e.voto || '', at: e.at || 0 });
     });
   return out;
 }

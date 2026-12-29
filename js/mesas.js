@@ -227,6 +227,7 @@ function openJoinModal(tableId, table, asSub = false, addingOther = false) {
     : (isPresencial ? 'Confirmar Asistencia' : (currentJoinAsSub ? 'Apuntarte como suplente' : 'Unirte a la Mesa'));
   document.getElementById('joinSubmitBtn').textContent = addingOther ? 'Anotar' : (isPresencial ? 'Confirmar' : (currentJoinAsSub ? 'Apuntarme' : 'Unirme'));
   document.getElementById('joinArrivalGroup').classList.toggle('hidden', !isPresencial);
+  prepararVotoEnVentana(table, false);
   document.getElementById('joinModalEventName').textContent = `"${table.name}"`;
   document.getElementById('joinNickError').classList.add('hidden');
   document.getElementById('joinNick').value = addingOther ? '' : getSavedNick();
@@ -238,7 +239,52 @@ function openJoinModal(tableId, table, asSub = false, addingOther = false) {
   setTimeout(() => document.getElementById('joinNick').focus(), 50);
 }
 
+// Parte de votación de la ventana de unirse (mesas «A decidir»)
+let currentVoteKey = null; // llave de signups cuando solo se cambia el voto
+
+function prepararVotoEnVentana(table, soloVoto) {
+  if (!soloVoto) currentVoteKey = null;
+  if (debeReabrir(table)) table = { ...table, platform: A_DECIDIR };
+  const decidida = decidirPlataforma(table);
+  const vota = porDecidir(table) && !decidida;
+  const info = document.getElementById('joinPlataformaInfo');
+  const plataforma = decidida || (table.votacion ? table.platform : null);
+  info.classList.toggle('hidden', vota || !plataforma);
+  info.textContent = (!vota && plataforma) ? `Se juega en ${platformLabel(plataforma)}. Apúntate solo si puedes usarla.` : '';
+  document.getElementById('joinVotoGroup').classList.toggle('hidden', !vota);
+  document.querySelectorAll('input[name="joinVoto"]').forEach(c => { c.checked = false; });
+  document.getElementById('joinNickGroup').classList.toggle('hidden', soloVoto);
+  document.getElementById('joinNick').required = !soloVoto;
+}
+
+async function cambiarVoto(tableId) {
+  if (!(await requireLogin())) return;
+  db.ref(`vtes_records/${tableId}`).get().then(snapshot => {
+    if (!snapshot.exists()) return showToast('❌ Esta mesa ya no existe.', 'error');
+    const table = snapshot.val();
+    if (debeReabrir(table)) table.platform = A_DECIDIR;
+    const mia = getRoster(table).players.find(p => p.key === myUid());
+    if (!mia || !porDecidir(table) || decidirPlataforma(table)) return showToast('La plataforma de esta mesa ya está decidida.', 'error');
+    openJoinModal(tableId, table);
+    currentVoteKey = mia.key;
+    prepararVotoEnVentana(table, true);
+    document.getElementById('joinModalTitle').textContent = 'Cambiar mi voto';
+    document.getElementById('joinSubmitBtn').textContent = 'Guardar';
+    document.querySelectorAll('input[name="joinVoto"]').forEach(c => { c.checked = mia.voto.includes(c.value); });
+  });
+}
+
+function guardarVoto(tableId, key) {
+  const voto = votoMarcado('joinVoto');
+  const errorEl = document.getElementById('joinNickError');
+  if (!voto) { errorEl.textContent = 'Marca al menos una plataforma.'; errorEl.classList.remove('hidden'); return; }
+  db.ref(`vtes_records/${tableId}/signups/${key}`).update({ voto })
+    .then(() => { closeJoinModal(); showToast('✅ Voto actualizado'); })
+    .catch(() => { errorEl.textContent = 'No se pudo guardar. Revisa tu conexión.'; errorEl.classList.remove('hidden'); });
+}
+
 function closeJoinModal() {
+  currentVoteKey = null;
   document.getElementById('joinModal').classList.add('hidden');
   document.getElementById('joinForm').reset();
   document.getElementById('joinNickError').classList.add('hidden');
@@ -250,6 +296,7 @@ async function enviarUnirse(e) {
   e.preventDefault();
   const nick = document.getElementById('joinNick').value.trim();
   const arrival = document.getElementById('joinArrival').value.trim();
+  if (currentJoinTableId && currentVoteKey) return guardarVoto(currentJoinTableId, currentVoteKey);
   if (!nick || !currentJoinTableId) return;
 
   const btn = document.getElementById('joinSubmitBtn');
@@ -293,6 +340,10 @@ function addPlayerToTable(tableId, nick, arrival, asSub = false) {
       return { error: `"${nick}" ya está anotado en esta mesa. Usa otro nick.` };
     }
 
+    // La mesa debía volver a votación y todavía nadie lo había guardado
+    const reabrir = debeReabrir(table);
+    if (reabrir) table.platform = A_DECIDIR;
+
     let key = uid;
     if (table.signups && table.signups[uid]) {
       if (!canManage(table)) return { error: 'Ya estás anotado en esta mesa. Solo el organizador puede anotar a más personas.' };
@@ -307,6 +358,11 @@ function addPlayerToTable(tableId, nick, arrival, asSub = false) {
 
     const entry = { uid: uid, nick: nick, at: firebase.database.ServerValue.TIMESTAMP };
     if (isPresencial && arrival) entry.arrival = arrival;
+    if (porDecidir(table) && !decidirPlataforma(table)) {
+      const voto = votoMarcado('joinVoto');
+      if (!voto) return { error: 'Marca al menos una plataforma en la que puedas jugar.' };
+      entry.voto = voto;
+    }
 
     const updates = {};
     updates[`vtes_records/${tableId}/signups/${key}`] = entry;
@@ -342,6 +398,8 @@ function addPlayerToTable(tableId, nick, arrival, asSub = false) {
     if (key === uid) saveNick(nick);
 
     return updateWithStats(updates)
+      // Ya como anotado, deja guardado que se vuelve a votar
+      .then(() => reabrir ? tableRef.child('platform').set(A_DECIDIR).catch(() => {}) : null)
       .then(() => (isSub ? { substitute: true } : { presencial: isPresencial }))
       .catch(() => ({ error: 'No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.' }));
   }).catch(() => ({ error: 'No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.' }));
@@ -518,6 +576,12 @@ async function crearMesa(e) {
     recordData.platform = document.getElementById('tablePlatform').value;
     savePlatform(recordData.platform);
     recordData.discord = document.getElementById('tableDiscord').value.trim() || '';
+    if (recordData.platform === A_DECIDIR) {
+      const voto = votoMarcado('tableVoto');
+      if (!voto) return showToast('❌ Marca al menos una plataforma en la que puedas jugar.', 'error');
+      recordData.votacion = true;
+      creatorEntry.voto = voto;
+    }
     if (esMeiaLua(recordData.platform)) {
       // Meia Lua: si es privada, el enlace de invitación (opcional).
       // No lleva formato ni contraseña de partida.
@@ -795,7 +859,9 @@ async function openSimilarTable(tableId) {
   nightUiKey.create = null;
   updateNightUI('create', { preselect: start.getHours() < NIGHT_END_HOUR ? 'prev' : null });
   const platformSelect = document.getElementById('tablePlatform');
-  if (t.platform && [...platformSelect.options].some(o => o.value === t.platform)) platformSelect.value = t.platform;
+  const copiar = t.votacion ? A_DECIDIR : t.platform; // una mesa votada se vuelve a votar
+  if (copiar && [...platformSelect.options].some(o => o.value === copiar)) platformSelect.value = copiar;
+  document.querySelectorAll('input[name="tableVoto"]').forEach(c => { c.checked = false; });
   if (t.format === 'standard' || t.format === 'v5') document.getElementById('tableFormat').value = t.format;
   // Meia Lua: nunca se copia el enlace de invitación (es de la otra mesa)
   document.getElementById('tableAccesoPublica').checked = true;

@@ -81,8 +81,80 @@ function actualizarCamposPlataforma() {
   document.getElementById('meiaLuaFields').classList.toggle('hidden', !meia);
   document.getElementById('tableFormatWrap').classList.toggle('hidden', meia);
   document.getElementById('tablePasswordWrap').classList.toggle('hidden', meia);
+  document.getElementById('tableVotoWrap').classList.toggle('hidden', document.getElementById('tablePlatform').value !== A_DECIDIR);
   const privada = document.getElementById('tableAccesoPrivada').checked;
   document.getElementById('tableMeiaLinkWrap').classList.toggle('hidden', !(meia && privada));
+}
+
+// ---------------------------------------------------------------------
+// PLATAFORMA «A DECIDIR» (24 dic 2026, idea de Terry)
+// La mesa nace con platform 'A decidir' y votacion: true. Cada anotado guarda
+// en signups/{llave}/voto las plataformas que puede usar (letras l, s, m).
+// Se decide al haber 5 jugadores, o desde 15 minutos antes si hay 4. Gana la
+// que sirva a más jugadores; empate: el voto del organizador y luego, en
+// orden de llegada, los demás. Una vez guardada en platform, no cambia.
+// La misma regla está en avisos-servidor.js (decidirPlataforma).
+// ---------------------------------------------------------------------
+const A_DECIDIR = 'A decidir';
+const PLATAFORMAS_VOTO = [['l', 'Lackey', 'LackeyCCG'], ['s', 'Succubus Club', 'Succubus Club'], ['m', 'Meia Lua', 'Meia Lua']];
+
+function porDecidir(t) {
+  return !!t && t.modality !== 'presencial' && t.votacion === true && t.platform === A_DECIDIR;
+}
+
+function contarVotos(t) {
+  const { players } = getRoster(t);
+  return PLATAFORMAS_VOTO.map(([letra, valor, nombre]) => ({ letra, valor, nombre, votos: players.filter(p => (p.voto || '').includes(letra)).length }));
+}
+
+// Devuelve la plataforma que toca, o null si todavía no se decide
+function decidirPlataforma(t, ahora = Date.now()) {
+  if (!porDecidir(t)) return null;
+  const { players } = getRoster(t);
+  const cerca = Date.parse(t.utcTime) - ahora <= 15 * 60000;
+  if (!(players.length >= MAX_PLAYERS || (players.length >= 4 && cerca))) return null;
+  const conteo = contarVotos(t);
+  const max = Math.max(...conteo.map(c => c.votos));
+  let empatadas = conteo.filter(c => c.votos === max);
+  const orden = [...players.filter(p => p.key === t.ownerUid), ...players.filter(p => p.key !== t.ownerUid)];
+  for (const p of orden) {
+    if (empatadas.length === 1) break;
+    const suyas = empatadas.filter(c => (p.voto || '').includes(c.letra));
+    if (suyas.length) empatadas = suyas;
+  }
+  return empatadas[0].valor;
+}
+
+// Si quien sale deja un lugar sin cubrir (no había suplente) y faltan más de
+// 15 minutos, la mesa vuelve a «A decidir». El enlace de Meia Lua se conserva
+// guardado (no se muestra) por si vuelve a ganar.
+// La misma regla está en avisos-servidor.js (debeReabrir).
+function debeReabrir(t, ahora = Date.now()) {
+  if (!t || t.modality === 'presencial' || t.votacion !== true || t.platform === A_DECIDIR) return false;
+  return getRoster(t).players.length < MAX_PLAYERS && Date.parse(t.utcTime) - ahora > 15 * 60000;
+}
+
+// Antes de dibujar: reabre la votación o pone la plataforma ya decidida y, si mi
+// cuenta está en la mesa (o la organiza), lo deja guardado. El servidor de avisos
+// hace lo mismo.
+const votacionGuardada = new Set();
+function aplicarVotaciones(mesas) {
+  (mesas || []).forEach(t => {
+    const cambio = debeReabrir(t) ? A_DECIDIR : decidirPlataforma(t);
+    if (cambio) { t.platform = cambio; t.porGuardar = true; }
+    if (!t.porGuardar) return;
+    // Un intento por cada combinación de resultado y anotados (si se rechaza, no se repite sin fin)
+    const marca = [t.id, t.platform, ...getRoster(t).players.map(p => (p.key || p.nick) + ':' + (p.at || ''))].join('|');
+    if (votacionGuardada.has(marca)) return;
+    const puedo = !!currentUser && !isBanned && (canManage(t) || !!(t.signups && t.signups[myUid()]));
+    if (!puedo) return;
+    votacionGuardada.add(marca);
+    db.ref(`vtes_records/${t.id}/platform`).set(t.platform).catch(() => {});
+  });
+}
+
+function votoMarcado(nombre) {
+  return Array.from(document.querySelectorAll(`input[name="${nombre}"]:checked`)).map(c => c.value).join('');
 }
 
 // ---------------------------------------------------------------------
