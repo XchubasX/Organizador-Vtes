@@ -54,7 +54,7 @@ function prefillCreatorNick() {
 // ---------------------------------------------------------------------
 // MEIA LUA COMO PLATAFORMA (1 dic 2026)
 // Meia Lua (meialua.app.br) es un sitio brasileño para jugar VTES en línea.
-// Con esa plataforma el formulario pide el tipo (Casual / Jyhad) y, si la mesa
+// Con esa plataforma el formulario pide, si la mesa
 // es privada, el enlace de invitación; Discord se queda y la contraseña de
 // partida y el formato se esconden. El enlace solo lo ven en la tarjeta
 // quienes se anotan (se esconde en la pantalla; la base de datos es de lectura pública).
@@ -68,10 +68,11 @@ function esEnlaceMeiaLua(str) {
   return typeof str === 'string' && str.length < 80 && /^https:\/\/meialua\.app\.br\/mesa\?m=[A-Za-z0-9_-]{4,32}$/.test(str);
 }
 
-// "Casual" / "Jyhad (puntúa)" para mesas de Meia Lua; vacío para las demás
+// Desde el 29 dic 2026 ya no se crean mesas Jyhad (en Meia Lua ya no se pueden
+// reservar). La etiqueta queda solo para las que se crearon antes; vacío para las demás.
 function meiaLuaTipoLabel(t) {
   if (!esMeiaLua(t && t.platform)) return '';
-  return t.tipoMesa === 'jyhad' ? 'Jyhad (puntúa)' : 'Casual';
+  return t.tipoMesa === 'jyhad' ? 'Jyhad (puntúa)' : '';
 }
 
 // Muestra u oculta los campos del formulario según la plataforma elegida

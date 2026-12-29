@@ -519,9 +519,8 @@ async function crearMesa(e) {
     savePlatform(recordData.platform);
     recordData.discord = document.getElementById('tableDiscord').value.trim() || '';
     if (esMeiaLua(recordData.platform)) {
-      // Meia Lua: tipo de mesa y, si es privada, el enlace de invitación (opcional).
+      // Meia Lua: si es privada, el enlace de invitación (opcional).
       // No lleva formato ni contraseña de partida.
-      recordData.tipoMesa = document.getElementById('tableTipoJyhad').checked ? 'jyhad' : 'casual';
       const linkError = document.getElementById('tableMeiaLinkError');
       const link = document.getElementById('tableAccesoPrivada').checked ? document.getElementById('tableMeiaLink').value.trim() : '';
       if (link && !esEnlaceMeiaLua(link)) {
@@ -798,8 +797,7 @@ async function openSimilarTable(tableId) {
   const platformSelect = document.getElementById('tablePlatform');
   if (t.platform && [...platformSelect.options].some(o => o.value === t.platform)) platformSelect.value = t.platform;
   if (t.format === 'standard' || t.format === 'v5') document.getElementById('tableFormat').value = t.format;
-  // Meia Lua: se copia el tipo, pero nunca el enlace de invitación (es de la otra mesa)
-  document.getElementById(t.tipoMesa === 'jyhad' ? 'tableTipoJyhad' : 'tableTipoCasual').checked = true;
+  // Meia Lua: nunca se copia el enlace de invitación (es de la otra mesa)
   document.getElementById('tableAccesoPublica').checked = true;
   document.getElementById('tableMeiaLink').value = '';
   document.getElementById('tableMeiaLinkError').classList.add('hidden');
